@@ -1,0 +1,107 @@
+(function () {
+  const currentScript = document.currentScript;
+  if (!currentScript) return;
+
+  const supabaseUrl = (currentScript.getAttribute('data-supabase-url') || '').replace(/\/$/, '');
+  const supabaseKey = currentScript.getAttribute('data-supabase-key') || '';
+
+  if (!supabaseUrl || !supabaseKey) {
+    console.warn('[OpenAds] Konfigurasi Supabase belum diisi pada tag script.');
+    return;
+  }
+
+  async function sbRequest(path, options = {}) {
+    const res = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
+      ...options,
+      headers: {
+        'apikey': supabaseKey,
+        'Authorization': `Bearer ${supabaseKey}`,
+        'Content-Type': 'application/json',
+        'Prefer': 'return=representation',
+        ...(options.headers || {})
+      }
+    });
+    if (!res.ok) throw new Error('Request gagal');
+    const txt = await res.text();
+    return txt ? JSON.parse(txt) : null;
+  }
+
+  async function renderSlots() {
+    const slots = document.querySelectorAll('.openads-slot');
+    if (!slots.length) return;
+
+    try {
+      const wallets = await sbRequest('wallets?id=eq.1&select=balance');
+      const balance = wallets && wallets.length ? Number(wallets[0].balance) : 0;
+      const campaigns = await sbRequest('campaigns?status=eq.active&select=*&order=bid_cpc.desc');
+
+      slots.forEach(async (slotEl) => {
+        const slotName = slotEl.getAttribute('data-slot') || 'header_banner';
+        const winner = (campaigns || []).find(c => c.slot === slotName && balance >= Number(c.bid_cpc));
+
+        if (!winner) {
+          slotEl.innerHTML = '';
+          return;
+        }
+
+        // Catat Impression
+        const nextImp = Number(winner.impressions || 0) + 1;
+        sbRequest(`campaigns?id=eq.${winner.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ impressions: nextImp })
+        }).catch(() => {});
+
+        // Render Tampilan Iklan
+        const card = document.createElement('div');
+        card.style.cssText = 'border:1px solid #e5e7eb;border-radius:10px;padding:12px;background:#ffffff;font-family:sans-serif;max-width:100%;box-shadow:0 1px 3px rgba(0,0,0,0.05);';
+
+        card.innerHTML = `
+          <div style="display:flex;justify-content:space-between;font-size:10px;color:#6b7280;margin-bottom:6px;">
+            <span style="background:#eff6ff;color:#1d4ed8;padding:2px 6px;border-radius:4px;font-weight:700;">IKLAN</span>
+            <span>OpenAds Network</span>
+          </div>
+          ${winner.image_url ? `<img src="${winner.image_url}" alt="Ad" style="width:100%;max-height:160px;object-fit:cover;border-radius:6px;margin-bottom:8px;">` : ''}
+          <div style="font-weight:700;font-size:15px;color:#111827;margin-bottom:4px;">${winner.title}</div>
+          <div style="font-size:13px;color:#4b5563;margin-bottom:10px;">${winner.description}</div>
+          <a href="${winner.target_url}" target="_blank" rel="noopener noreferrer"
+             style="display:inline-block;background:#1a73e8;color:#fff;text-decoration:none;padding:7px 14px;border-radius:6px;font-size:13px;font-weight:600;">
+             Buka Penawaran &rarr;
+          </a>
+        `;
+
+        const linkEl = card.querySelector('a');
+        linkEl.addEventListener('click', async () => {
+          const cost = Number(winner.bid_cpc);
+          try {
+            const latestW = await sbRequest('wallets?id=eq.1&select=balance');
+            const latestBal = latestW && latestW.length ? Number(latestW[0].balance) : 0;
+            if (latestBal >= cost) {
+              await sbRequest(`campaigns?id=eq.${winner.id}`, {
+                method: 'PATCH',
+                body: JSON.stringify({
+                  clicks: Number(winner.clicks || 0) + 1,
+                  spent: Number(winner.spent || 0) + cost
+                })
+              });
+              await sbRequest('wallets?id=eq.1', {
+                method: 'PATCH',
+                body: JSON.stringify({ balance: latestBal - cost })
+              });
+            }
+          } catch (e) {}
+        });
+
+        slotEl.innerHTML = '';
+        slotEl.appendChild(card);
+      });
+    } catch (err) {
+      console.error('[OpenAds] Gagal memuat iklan:', err);
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', renderSlots);
+  } else {
+    renderSlots();
+  }
+})();
