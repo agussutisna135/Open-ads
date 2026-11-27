@@ -1,0 +1,82 @@
+-- 1. Tabel Dompet Saldo Pengiklan
+CREATE TABLE IF NOT EXISTS wallets (
+  id TEXT PRIMARY KEY,
+  balance BIGINT NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 2. Tabel Kampanye Iklan
+CREATE TABLE IF NOT EXISTS campaigns (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  target_url TEXT NOT NULL,
+  image_url TEXT,
+  slot_id TEXT NOT NULL DEFAULT 'all',
+  bid_cpc INTEGER NOT NULL DEFAULT 500,
+  status TEXT NOT NULL DEFAULT 'active',
+  impressions INTEGER NOT NULL DEFAULT 0,
+  clicks INTEGER NOT NULL DEFAULT 0,
+  spent BIGINT NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 3. Mengaktifkan Akses API Publik (Row Level Security)
+ALTER TABLE wallets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE campaigns ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public access wallets" ON wallets;
+CREATE POLICY "Public access wallets" ON wallets FOR ALL USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Public access campaigns" ON campaigns;
+CREATE POLICY "Public access campaigns" ON campaigns FOR ALL USING (true) WITH CHECK (true);
+
+-- 4. Fungsi Otomatis Tambah Tayangan (Impression)
+CREATE OR REPLACE FUNCTION record_impression(camp_id UUID)
+RETURNS VOID AS $$
+BEGIN
+  UPDATE campaigns
+  SET impressions = impressions + 1
+  WHERE id = camp_id;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- 5. Fungsi Otomatis Catat Klik & Potong Saldo Pengiklan
+CREATE OR REPLACE FUNCTION record_click(camp_id UUID)
+RETURNS VOID AS $$
+DECLARE
+  v_bid INTEGER;
+  v_balance BIGINT;
+BEGIN
+  SELECT bid_cpc INTO v_bid FROM campaigns WHERE id = camp_id;
+  SELECT balance INTO v_balance FROM wallets WHERE id = 'default_advertiser';
+
+  IF v_bid IS NOT NULL AND v_balance >= v_bid THEN
+    UPDATE campaigns
+    SET clicks = clicks + 1,
+        spent = spent + v_bid
+    WHERE id = camp_id;
+
+    UPDATE wallets
+    SET balance = balance - v_bid,
+        updated_at = NOW()
+    WHERE id = 'default_advertiser';
+  END IF;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- 6. Data Awal (Saldo Rp 100.000 & 1 Contoh Iklan Aktif)
+INSERT INTO wallets (id, balance)
+VALUES ('default_advertiser', 100000)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO campaigns (title, description, target_url, image_url, slot_id, bid_cpc, status)
+VALUES (
+  'Promo Hosting & Domain Murah 50%',
+  'Bangun website bisnis Anda sekarang dengan server super cepat dan gratis SSL selamanya.',
+  'https://github.com',
+  'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=600&q=80',
+  'all',
+  1000,
+  'active'
+);

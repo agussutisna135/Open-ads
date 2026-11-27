@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenAds Cloud - Platform Jaringan Iklan Digital</title>
+  <style>
+    :root {
+      --primary: #1a73e8;
+      --primary-dark: #1557b0;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; }
+    header {
+      background: var(--card); border-bottom: 1px solid var(--border);
+      padding: 14px 20px; display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 12px; position: sticky; top: 0; z-index: 50;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--primary); }
+    .badge-ads { background: var(--primary); color: #fff; font-size: 12px; padding: 3px 8px; border-radius: 6px; }
+    nav { display: flex; gap: 8px; flex-wrap: wrap; }
+    nav button {
+      border: 1px solid var(--border); background: #fff; color: var(--text);
+      padding: 8px 14px; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer;
+    }
+    nav button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .status-pill {
+      font-size: 12px; padding: 5px 10px; border-radius: 999px; font-weight: 600;
+      background: #fef3c7; color: #92400e;
+    }
+    .status-pill.online { background: #dcfce7; color: #166534; }
+    .container { max-width: 1050px; margin: 20px auto; padding: 0 16px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; margin-bottom: 18px; box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    }
+    h2, h3 { margin-top: 0; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    @media (max-width: 768px) {
+      .grid-2, .grid-4 { grid-template-columns: 1fr; }
+    }
+    .stat-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    .stat-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .stat-val { font-size: 22px; font-weight: 700; margin-top: 4px; color: var(--text); }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; color: #374151; }
+    input, select, textarea {
+      width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px;
+      font-size: 14px; margin-bottom: 12px; background: #fff;
+    }
+    button.btn {
+      background: var(--primary); color: #fff; border: none; padding: 10px 16px;
+      border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer;
+    }
+    button.btn:hover { background: var(--primary-dark); }
+    button.btn-outline { background: #fff; color: var(--text); border: 1px solid #d1d5db; }
+    button.btn-sm { padding: 6px 10px; font-size: 12px; }
+    button.btn-danger { background: var(--danger); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 11px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; background: #f9fafb; }
+    .tag { padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .tag-active { background: #dcfce7; color: #166534; }
+    .tag-paused { background: #fee2e2; color: #991b1b; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    pre {
+      background: #111827; color: #f3f4f6; padding: 14px; border-radius: 8px;
+      overflow-x: auto; font-size: 12px; line-height: 1.5;
+    }
+    .ad-preview-slot {
+      border: 2px dashed #93c5fd; background: #eff6ff; border-radius: 10px; padding: 16px;
+      min-height: 120px; display: flex; flex-direction: column; justify-content: center;
+    }
+    .alert {
+      padding: 12px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 14px;
+      background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="badge-ads">ADS</span>
+    <span>OpenAds Cloud</span>
+  </div>
+  <nav>
+    <button class="active" onclick="switchTab('advertiser', this)">1. Dasbor Pengiklan</button>
+    <button onclick="switchTab('publisher', this)">2. Simulasi Website Penayang</button>
+    <button onclick="switchTab('embed', this)">3. Kode Embed & Koneksi Database</button>
+  </nav>
+  <div id="dbStatus" class="status-pill">Mode: Lokal (Belum Konek Supabase)</div>
+</header>
+
+<div class="container">
+
+  <!-- TAB 1: ADVERTISER DASHBOARD -->
+  <div id="tab-advertiser" class="tab-content active">
+    <div id="setupBanner" class="alert">
+      <strong>Info Mode Penyimpanan:</strong> Saat ini aplikasi berjalan di penyimpanan lokal browser. Untuk mengaktifkannya secara <strong>online publik di GitHub Pages</strong>, masukkan URL & Anon Key Supabase Anda di tab <strong>3. Kode Embed & Koneksi Database</strong>.
+    </div>
+
+    <div class="grid-4" style="margin-bottom: 18px;">
+      <div class="stat-box">
+        <div class="stat-label">SALDO DOMPET PENGIKLAN</div>
+        <div class="stat-val" id="statBalance">Rp 0</div>
+        <button class="btn btn-sm" style="margin-top:8px;" onclick="topUpBalance()">+ Top Up Rp 50.000</button>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">TOTAL TAYANGAN (IMPRESSIONS)</div>
+        <div class="stat-val" id="statImpressions">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">TOTAL KLIK (CLICKS)</div>
+        <div class="stat-val" id="statClicks">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">RATA-RATA CTR</div>
+        <div class="stat-val" id="statCtr">0.00%</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Buat Kampanye Iklan Baru</h3>
+      <form id="campaignForm" onsubmit="createCampaign(event)">
+        <div class="grid-2">
+          <div>
+            <label>Judul Iklan</label>
+            <input type="text" id="adTitle" placeholder="Contoh: Promo Hosting Murah 50%" required />
+          </div>
+          <div>
+            <label>URL Tujuan (Landing Page)</label>
+            <input type="url" id="adTargetUrl" placeholder="https://websiteanda.com/promo" required />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label>Slot Penempatan Iklan</label>
+            <select id="adSlot">
+              <option value="header_banner">Banner Atas / Dalam Artikel (header_banner)</option>
+              <option value="sidebar_box">Kotak Sidebar Kanan (sidebar_box)</option>
+            </select>
+          </div>
+          <div>
+            <label>Harga Penawaran per Klik / Bid CPC (Rp)</label>
+            <input type="number" id="adBid" value="1000" min="100" step="100" required />
+          </div>
+        </div>
+        <label>URL Gambar Banner (Opsional)</label>
+        <input type="url" id="adImage" placeholder="https://images.unsplash.com/photo-1557804506-669a67965ba0?w=600" />
+        <label>Deskripsi Singkat Iklan</label>
+        <input type="text" id="adDesc" placeholder="Tulis penawaran menarik maksimal 100 karakter..." required />
+        <button type="submit" class="btn">Terbitkan Iklan Sekarang</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="margin:0;">Daftar Kampanye Aktif (Lelang Bid Tertinggi)</h3>
+        <button class="btn btn-outline btn-sm" onclick="loadAllData()">Refresh Data</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Kampanye</th>
+              <th>Slot</th>
+              <th>Bid CPC</th>
+              <th>Tayang</th>
+              <th>Klik</th>
+              <th>CTR</th>
+              <th>Biaya Terpakai</th>
+              <th>Status</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="campaignTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: PUBLISHER SIMULATION -->
+  <div id="tab-publisher" class="tab-content">
+    <div class="card">
+      <h3>Simulasi Website Mitra Penayang (Blog / Portal Berita)</h3>
+      <p style="color:var(--muted); font-size:14px;">Halaman ini mensimulasikan website eksternal yang memasang skrip widget iklan Anda. Sistem akan otomatis melelang iklan aktif dengan <strong>Bid tertinggi</strong>.</p>
+      <button class="btn btn-sm" onclick="renderPublisherSlots()">Muat Ulang Slot Iklan (Simulasi Refresh Pengunjung)</button>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <span style="font-size:11px; color:var(--muted); font-weight:700;">ARTIKEL BLOG PENAYANG</span>
+        <h3>Cara Memulai Bisnis Digital dari Rumah Tahun Ini</h3>
+        <p style="font-size:14px; color:#4b5563;">Membangun ekosistem digital membutuhkan strategi pemasaran yang tepat sasaran. Salah satu cara paling efektif menjangkau pelanggan baru adalah menggunakan jaringan iklan terprogram...</p>
+        <div style="margin: 16px 0;">
+          <div style="font-size:11px; color:var(--muted); margin-bottom:4px;">SLOT: <code>header_banner</code></div>
+          <div id="slot-header_banner" class="ad-preview-slot">Memuat iklan...</div>
+        </div>
+        <p style="font-size:14px; color:#4b5563;">Dengan pengaturan biaya per klik (CPC), pengiklan hanya membayar ketika calon pembeli benar-benar mengklik iklan dan mengunjungi halaman penawaran.</p>
+      </div>
+
+      <div class="card">
+        <span style="font-size:11px; color:var(--muted); font-weight:700;">SIDEBAR WEBSITE PENAYANG</span>
+        <h4>Rekomendasi Sponsor</h4>
+        <div style="font-size:11px; color:var(--muted); margin-bottom:4px;">SLOT: <code>sidebar_box</code></div>
+        <div id="slot-sidebar_box" class="ad-preview-slot">Memuat iklan...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: EMBED CODE & SUPABASE CONFIG -->
+  <div id="tab-embed" class="tab-content">
+    <div class="card">
+      <h3>1. Konfigurasi Database Supabase (Gratis & Online)</h3>
+      <p style="font-size:14px; color:var(--muted);">Masukkan <strong>Project URL</strong> dan <strong>anon public key</strong> dari dashboard Supabase Anda agar data iklan tersimpan di cloud dan bisa diakses publik melalui GitHub Pages.</p>
+      <label>Supabase Project URL</label>
+      <input type="url" id="sbUrlInput" placeholder="https://xxxxxxxxxxxx.supabase.co" />
+      <label>Supabase Anon Public Key</label>
+      <input type="text" id="sbKeyInput" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." />
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn" onclick="saveSupabaseConfig()">Simpan & Hubungkan ke Supabase</button>
+        <button class="btn btn-outline" onclick="clearSupabaseConfig()">Putuskan (Kembali ke Mode Lokal)</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>2. Kode Widget untuk Dipasang di Website Penayang (Publisher)</h3>
+      <p style="font-size:14px; color:var(--muted);">Setelah Anda meng-upload proyek ini ke GitHub dan mengaktifkan <strong>GitHub Pages</strong>, pemilik blog/website cukup menempelkan kode berikut di halaman mereka:</p>
+      <pre id="embedCodeBox"></pre>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const LOCAL_STORAGE_KEY = 'openads_cloud_local_v1';
+  const CONFIG_STORAGE_KEY = 'openads_supabase_cfg_v1';
+
+  let state = {
+    balance: 100000,
+    campaigns: [
+      {
+        id: 'cmp-demo-1',
+        title: 'Belajar Cloud Computing Gratis',
+        description: 'Daftar bootcamp intensif dan bangun aplikasi web modern sekarang.',
+        target_url: 'https://github.com',
+        image_url: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=600',
+        slot: 'header_banner',
+        bid_cpc: 1500,
+        impressions: 12,
+        clicks: 2,
+        spent: 3000,
+        status: 'active'
+      },
+      {
+        id: 'cmp-demo-2',
+        title: 'Diskon Domain .ID 50%',
+        description: 'Amankan nama brand bisnis Anda sebelum diambil orang lain.',
+        target_url: 'https://supabase.com',
+        image_url: '',
+        slot: 'sidebar_box',
+        bid_cpc: 1000,
+        impressions: 8,
+        clicks: 1,
+        spent: 1000,
+        status: 'active'
+      }
+    ]
+  };
+
+  function getSupabaseConfig() {
+    try {
+      return JSON.parse(localStorage.getItem(CONFIG_STORAGE_KEY) || 'null');
+    } catch { return null; }
+  }
+
+  function isCloudMode() {
+    const cfg = getSupabaseConfig();
+    return cfg && cfg.url && cfg.key;
+  }
+
+  async function sbFetch(path, options = {}) {
+    const cfg = getSupabaseConfig();
+    const res = await fetch(`${cfg.url}/rest/v1/${path}`, {
+      ...options,
+      headers: {
+        'apikey': cfg.key,
+        'Authorization': `Bearer ${cfg.key}`,
+        'Content-Type': 'application/json',
+        'Prefer': options.prefer || 'return=representation',
+        ...(options.headers || {})
+      }
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(errText || 'Gagal terhubung ke Supabase');
+    }
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;
+  }
+
+  function switchTab(tabName, btnEl) {
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('nav button').forEach(el => el.classList.remove('active'));
+    document.getElementById('tab-' + tabName).classList.add('active');
+    btnEl.classList.add('active');
+    if (tabName === 'publisher') renderPublisherSlots();
+    if (tabName === 'embed') updateEmbedSnippet();
+  }
+
+  function saveLocalState() {
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function loadLocalState() {
+    const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
+    if (saved) {
+      state = JSON.parse(saved);
+    } else {
+      saveLocalState();
+    }
+  }
+
+  async function loadAllData() {
+    const statusEl = document.getElementById('dbStatus');
+    const bannerEl = document.getElementById('setupBanner');
+    if (isCloudMode()) {
+      try {
+        const walletRows = await sbFetch('wallets?id=eq.1&select=*');
+        if (walletRows && walletRows.length > 0) {
+          state.balance = Number(walletRows[0].balance);
+        }
+        const cmpRows = await sbFetch('campaigns?select=*&order=bid_cpc.desc');
+        state.campaigns = cmpRows || [];
+        statusEl.textContent = 'Mode: Online (Terhubung Supabase)';
+        statusEl.classList.add('online');
+        bannerEl.style.display = 'none';
+      } catch (err) {
+        alert('Gagal memuat data dari Supabase: ' + err.message);
+      }
+    } else {
+      loadLocalState();
+      statusEl.textContent = 'Mode: Lokal (Browser)';
+      statusEl.classList.remove('online');
+      bannerEl.style.display = 'block';
+    }
+    renderDashboard();
+  }
+
+  function formatRupiah(num) {
+    return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+  }
+
+  function renderDashboard() {
+    document.getElementById('statBalance').textContent = formatRupiah(state.balance);
+    const totalImp = state.campaigns.reduce((s, c) => s + Number(c.impressions || 0), 0);
+    const totalClk = state.campaigns.reduce((s, c) => s + Number(c.clicks || 0), 0);
+    const ctr = totalImp > 0 ? ((totalClk / totalImp) * 100).toFixed(2) : '0.00';
+
+    document.getElementById('statImpressions').textContent = totalImp.toLocaleString('id-ID');
+    document.getElementById('statClicks').textContent = totalClk.toLocaleString('id-ID');
+    document.getElementById('statCtr').textContent = ctr + '%';
+
+    const tbody = document.getElementById('campaignTableBody');
+    if (!state.campaigns.length) {
+      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#6b7280;">Belum ada kampanye iklan.</td></tr>';
+      return;
+    }
+
+    const sorted = [...state.campaigns].sort((a, b) => Number(b.bid_cpc) - Number(a.bid_cpc));
+    tbody.innerHTML = sorted.map(c => {
+      const cCtr = c.impressions > 0 ? ((c.clicks / c.impressions) * 100).toFixed(2) + '%' : '0.00%';
+      const isAct = c.status === 'active';
+      return `
+        <tr>
+          <td>
+            <strong>${escapeHtml(c.title)}</strong><br/>
+            <span style="font-size:11px;color:#6b7280;">${escapeHtml(c.description)}</span>
+          </td>
+          <td><code>${escapeHtml(c.slot)}</code></td>
+          <td><strong>${formatRupiah(c.bid_cpc)}</strong></td>
+          <td>${c.impressions}</td>
+          <td>${c.clicks}</td>
+          <td>${cCtr}</td>
+          <td>${formatRupiah(c.spent)}</td>
+          <td><span class="tag ${isAct ? 'tag-active' : 'tag-paused'}">${isAct ? 'Aktif' : 'Dijeda'}</span></td>
+          <td>
+            <button class="btn btn-outline btn-sm" onclick="toggleCampaign('${c.id}', '${isAct ? 'paused' : 'active'}')">${isAct ? 'Jeda' : 'Aktifkan'}</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteCampaign('${c.id}')">Hapus</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  async function topUpBalance() {
+    const newBal = Number(state.balance) + 50000;
+    if (isCloudMode()) {
+      await sbFetch('wallets?id=eq.1', {
+        method: 'PATCH',
+        body: JSON.stringify({ balance: newBal })
+      });
+    } else {
+      state.balance = newBal;
+      saveLocalState();
+    }
+    await loadAllData();
+  }
+
+  async function createCampaign(e) {
+    e.preventDefault();
+    const payload = {
+      title: document.getElementById('adTitle').value.trim(),
+      target_url: document.getElementById('adTargetUrl').value.trim(),
+      slot: document.getElementById('adSlot').value,
+      bid_cpc: Number(document.getElementById('adBid').value),
+      image_url: document.getElementById('adImage').value.trim(),
+      description: document.getElementById('adDesc').value.trim(),
+      impressions: 0,
+      clicks: 0,
+      spent: 0,
+      status: 'active'
+    };
+
+    if (isCloudMode()) {
+      await sbFetch('campaigns', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+    } else {
+      payload.id = 'cmp-' + Date.now();
+      state.campaigns.push(payload);
+      saveLocalState();
+    }
+    document.getElementById('campaignForm').reset();
+    document.getElementById('adBid').value = 1000;
+    await loadAllData();
+    alert('Kampanye iklan berhasil diterbitkan!');
+  }
+
+  async function toggleCampaign(id, nextStatus) {
+    if (isCloudMode()) {
+      await sbFetch(`campaigns?id=eq.${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: nextStatus })
+      });
+    } else {
+      const item = state.campaigns.find(c => c.id === id);
+      if (item) item.status = nextStatus;
+      saveLocalState();
+    }
+    await loadAllData();
+  }
+
+  async function deleteCampaign(id) {
+    if (!confirm('Hapus kampanye ini?')) return;
+    if (isCloudMode()) {
+      await sbFetch(`campaigns?id=eq.${id}`, { method: 'DELETE' });
+    } else {
+      state.campaigns = state.campaigns.filter(c => c.id !== id);
+      saveLocalState();
+    }
+    await loadAllData();
+  }
+
+  async function renderPublisherSlots() {
+    await loadAllData();
+    ['header_banner', 'sidebar_box'].forEach(slotName => {
+      const container = document.getElementById('slot-' + slotName);
+      const candidates = state.campaigns
+        .filter(c => c.slot === slotName && c.status === 'active' && Number(state.balance) >= Number(c.bid_cpc))
+        .sort((a, b) => Number(b.bid_cpc) - Number(a.bid_cpc));
+
+      if (!candidates.length) {
+        container.innerHTML = '<div style="text-align:center;color:#6b7280;font-size:13px;">Tidak ada iklan aktif atau saldo pengiklan habis.</div>';
+        return;
+      }
+
+      const winner = candidates[0];
+      recordImpression(winner);
+
+      container.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <span style="font-size:10px; background:#dbeafe; color:#1e40af; padding:2px 6px; border-radius:4px; font-weight:700;">SPONSORED • BID ${formatRupiah(winner.bid_cpc)}</span>
+          <span style="font-size:10px; color:#6b7280;">OpenAds</span>
+        </div>
+        ${winner.image_url ? `<img src="${escapeHtml(winner.image_url)}" alt="Ad Banner" style="width:100%; max-height:140px; object-fit:cover; border-radius:8px; margin-bottom:8px;" />` : ''}
+        <strong style="font-size:15px; color:#111827;">${escapeHtml(winner.title)}</strong>
+        <p style="font-size:13px; color:#374151; margin:4px 0 10px 0;">${escapeHtml(winner.description)}</p>
+        <button class="btn btn-sm" onclick="handleAdClick('${winner.id}')">Kunjungi Penawaran &rarr;</button>
+      `;
+    });
+  }
+
+  async function recordImpression(campaign) {
+    const nextImp = Number(campaign.impressions || 0) + 1;
+    campaign.impressions = nextImp;
+    if (isCloudMode()) {
+      await sbFetch(`campaigns?id=eq.${campaign.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ impressions: nextImp })
+      });
+    } else {
+      saveLocalState();
+    }
+    renderDashboard();
+  }
+
+  async function handleAdClick(campaignId) {
+    const cmp = state.campaigns.find(c => c.id === campaignId);
+    if (!cmp) return;
+    const cost = Number(cmp.bid_cpc);
+    if (Number(state.balance) < cost) {
+      alert('Saldo pengiklan tidak mencukupi.');
+      return;
+    }
+
+    const nextClicks = Number(cmp.clicks || 0) + 1;
+    const nextSpent = Number(cmp.spent || 0) + cost;
+    const nextBal = Number(state.balance) - cost;
+
+    if (isCloudMode()) {
+      await sbFetch(`campaigns?id=eq.${cmp.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ clicks: nextClicks, spent: nextSpent })
+      });
+      await sbFetch('wallets?id=eq.1', {
+        method: 'PATCH',
+        body: JSON.stringify({ balance: nextBal })
+      });
+    } else {
+      cmp.clicks = nextClicks;
+      cmp.spent = nextSpent;
+      state.balance = nextBal;
+      saveLocalState();
+    }
+
+    await loadAllData();
+    window.open(cmp.target_url, '_blank', 'noopener,noreferrer');
+  }
+
+  function saveSupabaseConfig() {
+    const url = document.getElementById('sbUrlInput').value.trim().replace(/\/$/, '');
+    const key = document.getElementById('sbKeyInput').value.trim();
+    if (!url || !key) {
+      alert('Harap isi URL dan Anon Key Supabase.');
+      return;
+    }
+    localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify({ url, key }));
+    loadAllData();
+    updateEmbedSnippet();
+    alert('Konfigurasi Supabase berhasil disimpan!');
+  }
+
+  function clearSupabaseConfig() {
+    localStorage.removeItem(CONFIG_STORAGE_KEY);
+    document.getElementById('sbUrlInput').value = '';
+    document.getElementById('sbKeyInput').value = '';
+    loadAllData();
+    updateEmbedSnippet();
+  }
+
+  function updateEmbedSnippet() {
+    const cfg = getSupabaseConfig() || { url: 'https://PROJECT_ANDA.supabase.co', key: 'ANON_KEY_ANDA' };
+    const baseUrl = window.location.href.split('?')[0].replace(/index\.html$/, '');
+    const code = `<!-- Tempelkan kode ini di website/blog penayang -->
+<div class="openads-slot" data-slot="header_banner"></div>
+<script src="${baseUrl}ad-widget.js"
+  data-supabase-url="${cfg.url}"
+  data-supabase-key="${cfg.key}" async><\/script>`;
+    document.getElementById('embedCodeBox').textContent = code;
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  (function init() {
+    const cfg = getSupabaseConfig();
+    if (cfg) {
+      document.getElementById('sbUrlInput').value = cfg.url || '';
+      document.getElementById('sbKeyInput').value = cfg.key || '';
+    }
+    loadAllData();
+    updateEmbedSnippet();
+  })();
+</script>
+</body>
+</html>
